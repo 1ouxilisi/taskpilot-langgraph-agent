@@ -47,7 +47,7 @@ flowchart LR
 | --- | --- | --- |
 | `search_docs` | read | keyword + bigram search over `data/docs/*.md` (refund policy, SLA, product handbook) |
 | `sql_query` | read | read-only SELECT over `customers` (5 rows) and `orders` (12 rows) in `data/sample.db` |
-| `send_email` | **write** | appends to `data/outbox.jsonl`; always gated by the approval node |
+| `send_email` | **write** | sends through SMTP when `SMTP_HOST` is set, otherwise appends to `data/outbox.jsonl`; always gated by the approval node |
 
 ## 3. Evaluation results
 
@@ -78,17 +78,49 @@ cp .env.example .env   # fill OPENAI_API_KEY / OPENAI_BASE_URL / LLM_MODEL
 python -m app.cli "统计一下订单数量"
 
 # tests + eval
+pip install -r requirements-dev.txt
 pytest -q
 python scripts/evaluate.py --offline
 
-# HTTP API (docs at /docs)
-uvicorn app.api:app --reload
+# HTTP API (docs at /docs) — API_TOKEN is required for /run, /resume, /threads
+AGENT_FAKE=1 API_TOKEN=dev-token uvicorn app.api:app --reload
 
-# Browser UI with Approve / Reject buttons (offline demo)
+# Browser UI with Approve / Reject buttons (offline demo, in-process)
 AGENT_FAKE=1 streamlit run app/ui.py
 ```
 
 When `send_email` is reached, the CLI prints the pending call and asks `Approve? [y/N]`; `y` resumes the same thread, `n` puts a rejection tool result back to the agent.
+
+### API approval flow & guardrails
+
+```bash
+# 1) start a task (use a write task to see the approval gate)
+curl -s http://127.0.0.1:8000/run \
+  -H "Content-Type: application/json" \
+  -H "X-API-Token: dev-token" \
+  -d '{"task":"把逾期订单名单发邮件给 boss@example.com"}'
+# -> {"status":"awaiting_approval","thread_id":"...","resume_token":"...", "approval":{...}}
+
+# 2) inspect or resume using the per-thread resume_token
+curl -s http://127.0.0.1:8000/threads/<thread_id> \
+  -H "X-API-Token: dev-token" -H "X-Resume-Token: <resume_token>"
+
+curl -s http://127.0.0.1:8000/resume \
+  -H "Content-Type: application/json" \
+  -H "X-API-Token: dev-token" \
+  -d '{"thread_id":"<thread_id>","decision":"approve","resume_token":"<resume_token>"}'
+```
+
+- `/run`, `/resume`, `/threads/{id}` require `X-API-Token` (`503` if `API_TOKEN` is unset, `401` if missing/wrong); `/health` is open.
+- `/run` generates the `thread_id` server-side and returns a random `resume_token`. `/resume` and `/threads/{id}` also require that token (`403` otherwise), `decision` is strictly `approve | reject`, and a completed thread cannot be resumed again (`409`).
+- Request bounds: task 1–2,000 chars, JSON body ≤128 KB; in-process rate limit 60 requests/minute per IP (`RATE_LIMIT_PER_MINUTE`, `0` disables it).
+- LLM calls use a 30 s timeout and at most 1 SDK retry (`LLM_TIMEOUT_S`, `LLM_MAX_RETRIES`); upstream failures return a generic `502`.
+- The Streamlit UI calls the graph in-process for the local/ModelScope demo and is not gated by `API_TOKEN`; add platform auth or a reverse proxy if exposed publicly.
+- Email delivery: set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS` (and `SMTP_USE_SSL=1` for port 465). Without `SMTP_HOST`, `send_email` logs a preview record to `data/outbox.jsonl` and marks `transport: outbox`; with SMTP configured, failed delivery is surfaced as a tool error, not a false success. Every attempt is appended to the outbox log.
+
+Docker: copy `.env.example` to `.env`, fill secrets, then `docker compose up --build` (API on `:8000`, Streamlit UI on `:8501`, shared SQLite checkpoint volume).
+
+Tests: 20 tests (`tests/test_api.py` covers auth, token isolation, validation, single-use resume, rate limits; `tests/test_persistence.py` covers cross-process checkpoint resume; `tests/test_tools.py` covers SMTP delivery and failure reporting). CI runs Ruff, pytest with coverage, offline evaluation, and a Docker build check.
 
 ## 5. Project structure
 
@@ -98,15 +130,17 @@ app/
   state.py    # AgentState TypedDict
   tools.py    # tool schemas + search_docs / sql_query / send_email + retry wrapper
   agent.py    # graph nodes, conditional edges, fake planner, run_task()
-  persistence.py # SQLite checkpointer (falls back to MemorySaver if extra missing)
+  persistence.py # SQLite checkpointer (WAL + busy_timeout; falls back to MemorySaver)
+  security.py # rate limiter + request body size guard
   cli.py      # interactive CLI with approval prompt (supports --thread-id)
-  api.py      # FastAPI /run + /resume (approval via thread_id)
+  api.py      # FastAPI /run + /resume + /threads with API token and per-thread resume token
   ui.py       # Streamlit UI: task box + Approve / Reject buttons
 data/docs/         # 3 policy documents
 data/sample.db     # created by scripts/seed_db.py
 eval/tasks.jsonl   # 10 tasks with expected tools / approval / answer facts
 scripts/evaluate.py
-tests/test_tools.py, tests/test_graph_offline.py, tests/test_persistence.py
+tests/test_tools.py, tests/test_graph_offline.py, tests/test_persistence.py, tests/test_api.py
+Dockerfile, docker-compose.yml
 ```
 
 ## 6. Design decisions & trade-offs
@@ -122,9 +156,12 @@ tests/test_tools.py, tests/test_graph_offline.py, tests/test_persistence.py
 ## 7. Limitations & next steps
 
 - Tool results are truncated to 4,000 chars; long query outputs should be summarized by the agent.
+- `send_email` uses real SMTP when configured; without SMTP credentials it falls back to a local outbox JSONL preview. Delivery receipts/bounces and per-recipient rate limiting are not implemented yet.
 - Pending approvals persist across restarts via SQLite checkpoints, but there is still no long-term semantic memory across different threads — add a `memory` tool if cross-session recall is needed.
 - `search_docs` is keyword/bigram scoring, not embeddings — fine for 3 docs, replace with the Project 1 retriever for real corpora.
 - Approval is a binary approve/reject for all pending tool calls in the same step; per-call approval and editing arguments are next.
+- Guardrails are single-node: the per-thread lock and rate limiter live in process memory, and `resume_token` is stored inside the local SQLite checkpoint. For multi-worker deployment, use a shared lock/store (Postgres + Redis) and short-lived signed approval tokens.
+- The 10-task evaluation is small and self-authored, with no held-out split or human validation; CI runs only the offline scripted evaluation, not the real-LLM run.
 
 ## License
 

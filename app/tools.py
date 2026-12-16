@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import smtplib
 import sqlite3
 import time
+from email.message import EmailMessage
 from pathlib import Path
 
 from app.config import DB_PATH, DOCS_DIR, OUTBOX_PATH
@@ -114,12 +117,81 @@ def sql_query(sql: str) -> dict:
         return {"error": f"SQL error: {exc}"}
 
 
+def _send_via_smtp(to: str, subject: str, body: str) -> None:
+    """Send one message through the SMTP server configured by env vars.
+
+    Required: SMTP_HOST, plus SMTP_FROM or SMTP_USER.
+    Optional: SMTP_PORT (465 for SSL, 587 otherwise), SMTP_USER, SMTP_PASSWORD,
+    SMTP_USE_SSL=1, SMTP_USE_TLS=1, SMTP_TIMEOUT_S=10.
+    """
+    host = os.getenv("SMTP_HOST", "").strip()
+    if not host:
+        raise RuntimeError("SMTP_HOST is not configured")
+    use_ssl_default = "1" if os.getenv("SMTP_USE_SSL", "0") == "1" else "0"
+    default_port = "465" if use_ssl_default == "1" else "587"
+    port = int(os.getenv("SMTP_PORT", default_port))
+    use_ssl = use_ssl_default == "1" or port == 465
+    use_tls = os.getenv("SMTP_USE_TLS", "1") == "1"
+    timeout = float(os.getenv("SMTP_TIMEOUT_S", "10"))
+    user = os.getenv("SMTP_USER", "").strip()
+    password = os.getenv("SMTP_PASSWORD", "")
+    from_addr = os.getenv("SMTP_FROM", "").strip() or user
+    if not from_addr:
+        raise RuntimeError("SMTP_FROM or SMTP_USER must be configured")
+
+    msg = EmailMessage()
+    msg["From"] = from_addr
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg.set_content(body)
+
+    client: smtplib.SMTP
+    if use_ssl:
+        client = smtplib.SMTP_SSL(host, port, timeout=timeout)
+    else:
+        client = smtplib.SMTP(host, port, timeout=timeout)
+    try:
+        if not use_ssl and use_tls:
+            client.starttls()
+        if user:
+            client.login(user, password)
+        client.send_message(msg)
+    finally:
+        try:
+            client.quit()
+        except Exception:  # noqa: BLE001 - best-effort close
+            pass
+
+
 def send_email(to: str, subject: str, body: str) -> dict:
-    record = {"to": to, "subject": subject, "body": body, "sent_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    """Send via SMTP when SMTP_HOST is set; otherwise append to the local outbox JSONL.
+
+    Both paths append an audit record to OUTBOX_PATH. An SMTP failure raises so the
+    agent tool wrapper can report an error instead of falsely claiming delivery.
+    """
+    record = {
+        "to": to,
+        "subject": subject,
+        "body": body,
+        "sent_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "transport": "smtp" if os.getenv("SMTP_HOST", "").strip() else "outbox",
+    }
+    if record["transport"] == "smtp":
+        try:
+            _send_via_smtp(to, subject, body)
+        except Exception as exc:
+            record["status"] = "failed"
+            record["error"] = str(exc)[:200]
+            Path(OUTBOX_PATH).parent.mkdir(parents=True, exist_ok=True)
+            with Path(OUTBOX_PATH).open("a", encoding="utf-8") as f:
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            raise RuntimeError(f"SMTP delivery failed: {exc}") from exc
+    else:
+        record["simulated"] = True
     Path(OUTBOX_PATH).parent.mkdir(parents=True, exist_ok=True)
     with Path(OUTBOX_PATH).open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
-    return {"status": "sent", "to": to, "subject": subject}
+    return {"status": "sent", "transport": record["transport"], "to": to, "subject": subject}
 
 
 _DISPATCH = {"search_docs": search_docs, "sql_query": sql_query, "send_email": send_email}
