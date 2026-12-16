@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
-from app.persistence import make_checkpointer
-from app.security import RateLimiter
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from app.persistence import make_checkpointer  # noqa: E402
+from app.security import RateLimiter  # noqa: E402
 
 
 def _make(monkeypatch, tmp_path, *, token: str | None = "test-token", rate: int = 100):
