@@ -2,5 +2,6 @@
 __pycache__/
 *.pyc
 .venv/
-data/sample.db
-data/outbox.jsonl.pytest_cache/
+.pytest_cache/
+data/checkpoints.db*
+data/outbox.jsonl
