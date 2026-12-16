@@ -7,7 +7,7 @@
 **One-liner:** Give it a one-line task; the agent plans, calls tools (document search, read-only SQL, email), **pauses for human approval before any write action**, and resumes with a trace you can replay.
 
 - **Live demo:** [Try TaskPilot on ModelScope](https://modelscope.cn/studios/hongxin123/taskpilot-demo)
-- **3-min walkthrough video:** [Watch on GitHub](https://1ouxilisi.github.io/videos/taskpilot.html)
+- **3-min walkthrough video:** [Watch 3-min walkthrough](https://1ouxilisi.github.io/videos/taskpilot.html)
 - **Evaluation:** [`results/eval_results.md`](results/eval_results.md) — 10-task set
 - **UI preview:** `docs/ui.png` (Streamlit page paused at the approval gate)
 
