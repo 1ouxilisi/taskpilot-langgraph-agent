@@ -9,7 +9,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from app.config import LLM_MODEL, MAX_STEPS
+from app.config import LLM_MAX_RETRIES, LLM_MODEL, LLM_TIMEOUT_S, MAX_STEPS
 from app.state import AgentState
 from app.tools import TOOL_SCHEMAS, WRITE_TOOLS, execute_tool
 
@@ -35,6 +35,8 @@ def _real_llm(messages: list[dict]) -> tuple[str, list[dict]]:
     client = OpenAI(
         api_key=os.getenv("OPENAI_API_KEY"),
         base_url=os.getenv("OPENAI_BASE_URL") or None,
+        timeout=LLM_TIMEOUT_S,
+        max_retries=LLM_MAX_RETRIES,
     )
     resp = client.chat.completions.create(
         model=LLM_MODEL,
@@ -218,7 +220,7 @@ def build_graph(checkpointer=None):
     return builder.compile(checkpointer=checkpointer)
 
 
-def initial_state(task: str) -> AgentState:
+def initial_state(task: str, resume_token: str = "") -> AgentState:
     return {
         "task": task,
         "messages": [
@@ -227,6 +229,7 @@ def initial_state(task: str) -> AgentState:
         ],
         "steps": 0,
         "tool_trace": [],
+        "resume_token": resume_token,
     }
 
 

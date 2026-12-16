@@ -4,4 +4,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 data/checkpoints.db*
+data/sample.db-*
 data/outbox.jsonl
+.coverage
+*.egg-info/

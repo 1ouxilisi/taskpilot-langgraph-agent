@@ -10,3 +10,4 @@ class AgentState(TypedDict, total=False):
     tool_trace: list[str]
     steps: int
     approved: bool
+    resume_token: str

@@ -1,0 +1,25 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      CHECKPOINT_DB: /app/state/checkpoints.db
+    volumes:
+      - taskpilot_state:/app/state
+  ui:
+    build: .
+    command: streamlit run app/ui.py --server.port 8501 --server.address 0.0.0.0
+    ports:
+      - "8501:8501"
+    env_file: .env
+    environment:
+      CHECKPOINT_DB: /app/state/checkpoints.db
+    volumes:
+      - taskpilot_state:/app/state
+    depends_on:
+      - api
+
+volumes:
+  taskpilot_state:

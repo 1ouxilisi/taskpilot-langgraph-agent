@@ -17,6 +17,9 @@ DEFAULT_CHECKPOINT_DB = ROOT / "data" / "checkpoints.db"
 
 LLM_MODEL = os.getenv("LLM_MODEL", "deepseek-chat")
 MAX_STEPS = int(os.getenv("MAX_STEPS", "8"))
+LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "30"))
+LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "1"))
+MAX_TASK_CHARS = int(os.getenv("MAX_TASK_CHARS", "2000"))
 
 
 def checkpoint_db() -> Path:

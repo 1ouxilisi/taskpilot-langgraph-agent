@@ -5,9 +5,10 @@ import argparse
 import sys
 import uuid
 
+from langgraph.types import Command
+
 from app.agent import build_graph, initial_state
 from app.persistence import make_checkpointer
-from langgraph.types import Command
 
 
 def main() -> None:
