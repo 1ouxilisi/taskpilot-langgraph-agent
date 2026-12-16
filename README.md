@@ -1,13 +1,13 @@
 # TaskPilot — LangGraph Multi-Tool Agent with Human Approval
 
 [![Demo](https://img.shields.io/badge/Demo-live-brightgreen)](https://modelscope.cn/studios/hongxin123/taskpilot-demo)
-[![Video](https://img.shields.io/badge/Video-3%20min-blue)](<video-url>)
+[![Video](https://img.shields.io/badge/Video-3%20min-blue)](https://github.com/1ouxilisi/taskpilot-langgraph-agent/blob/main/docs/walkthrough.mp4)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB)](https://www.python.org/)
 
 **One-liner:** Give it a one-line task; the agent plans, calls tools (document search, read-only SQL, email), **pauses for human approval before any write action**, and resumes with a trace you can replay.
 
 - **Live demo:** [Try TaskPilot on ModelScope](https://modelscope.cn/studios/hongxin123/taskpilot-demo)
-- **3-min walkthrough video:** `<Loom / YouTube link>`
+- **3-min walkthrough video:** [Watch on GitHub](https://github.com/1ouxilisi/taskpilot-langgraph-agent/blob/main/docs/walkthrough.mp4)
 - **Evaluation:** [`results/eval_results.md`](results/eval_results.md) — 10-task set
 - **UI preview:** `docs/ui.png` (Streamlit page paused at the approval gate)
 
