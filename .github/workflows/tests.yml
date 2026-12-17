@@ -31,6 +31,8 @@ jobs:
         run: pytest -q --cov=app --cov-report=term-missing --cov-fail-under=60
       - name: Offline evaluation
         run: python scripts/evaluate.py --offline
+      - name: Synthetic pilot smoke
+        run: python scripts/synthetic_pilot.py --out /tmp/synthetic_pilot_report.md
 
   docker:
     runs-on: ubuntu-latest

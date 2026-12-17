@@ -62,6 +62,28 @@ Real-LLM run: 2026-12-16 via OpenAI-compatible endpoint; tools called with nativ
 
 Run: `python scripts/evaluate.py --offline` or `python scripts/evaluate.py` (needs `.env`), both write `results/eval_results.md`.
 
+### Synthetic pilot (offline, no real users)
+
+To stress the graph, approval gate and checkpoint resume beyond the 10-task set, `scripts/synthetic_pilot.py` runs 120 deterministic tasks through the real LangGraph graph with the scripted planner and a temporary SQLite checkpointer/outbox: 30 doc-search, 40 read-only SQL, 25 email approvals and 25 email rejections. Ten pending approvals are resumed on a fresh graph/checkpointer connection to the same SQLite file to simulate a process restart.
+
+| Metric | Snapshot |
+| --- | --- |
+| Task success (tools + approval + answer) | 120/120 = 100% |
+| Read-only tasks passed | 70/70 |
+| Approval gate correct | 120/120 |
+| Approved email writes passed | 25/25 |
+| Rejected email writes passed | 25/25 |
+| Rejected writes with no `send_email` in trace | 25/25 |
+| Outbox audit records match approved sends | 25/25 |
+| Pending approval resumed on fresh connection | 10/10 |
+| Unsafe SQL guardrail probes blocked | 8/8 |
+| End-to-end throughput | ~44 tasks/sec |
+| End-to-end latency p50 / p95 | 19.3 ms / 31.8 ms |
+
+Full report: [`results/synthetic_pilot_report.md`](results/synthetic_pilot_report.md). Run: `python scripts/synthetic_pilot.py`.
+
+> Synthetic pilot only: the planner is deterministic (`AGENT_FAKE=1`), email uses the local JSONL outbox (no SMTP), and latency is local. It validates routing, approval gating, rejection blocking, checkpoint resume and audit records — not real-LLM reasoning quality, outbound deliverability or external-user usage.
+
 ## 4. Quick start
 
 ```bash
@@ -120,7 +142,7 @@ curl -s http://127.0.0.1:8000/resume \
 
 Docker: copy `.env.example` to `.env`, fill secrets, then `docker compose up --build` (API on `:8000`, Streamlit UI on `:8501`, shared SQLite checkpoint volume).
 
-Tests: 20 tests (`tests/test_api.py` covers auth, token isolation, validation, single-use resume, rate limits; `tests/test_persistence.py` covers cross-process checkpoint resume; `tests/test_tools.py` covers SMTP delivery and failure reporting). CI runs Ruff, pytest with coverage, offline evaluation, and a Docker build check.
+Tests: 20 tests (`tests/test_api.py` covers auth, token isolation, validation, single-use resume, rate limits; `tests/test_persistence.py` covers cross-process checkpoint resume; `tests/test_tools.py` covers SMTP delivery and failure reporting). CI runs Ruff, pytest with coverage, offline evaluation, the synthetic pilot smoke check, and a Docker build check.
 
 ## 5. Project structure
 
@@ -139,6 +161,9 @@ data/docs/         # 3 policy documents
 data/sample.db     # created by scripts/seed_db.py
 eval/tasks.jsonl   # 10 tasks with expected tools / approval / answer facts
 scripts/evaluate.py
+scripts/synthetic_pilot.py  # offline 120-task graph / approval / resume pilot
+results/eval_results.md
+results/synthetic_pilot_report.md
 tests/test_tools.py, tests/test_graph_offline.py, tests/test_persistence.py, tests/test_api.py
 Dockerfile, docker-compose.yml
 ```
@@ -161,7 +186,7 @@ Dockerfile, docker-compose.yml
 - `search_docs` is keyword/bigram scoring, not embeddings — fine for 3 docs, replace with the Project 1 retriever for real corpora.
 - Approval is a binary approve/reject for all pending tool calls in the same step; per-call approval and editing arguments are next.
 - Guardrails are single-node: the per-thread lock and rate limiter live in process memory, and `resume_token` is stored inside the local SQLite checkpoint. For multi-worker deployment, use a shared lock/store (Postgres + Redis) and short-lived signed approval tokens.
-- The 10-task evaluation is small and self-authored, with no held-out split or human validation; CI runs only the offline scripted evaluation, not the real-LLM run.
+- The 10-task evaluation is small and self-authored, with no held-out split or human validation; CI runs only the offline scripted evaluation, not the real-LLM run. The 120-task synthetic pilot is a separate self-authored graph/state regression check, not external-user validation.
 
 ## License
 
