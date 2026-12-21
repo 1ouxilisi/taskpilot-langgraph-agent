@@ -72,6 +72,8 @@ writes with no `send_email` in trace, 10/10 resumed across a process restart.
 Typical fit: back-office agents that touch email, CRM or tickets where "log what it did and ask
 first" is a compliance requirement.
 
+**Commercials:** fixed price agreed on scope and acceptance before kick-off. Typical full delivery: USD 4k–11k / ¥30,000–80,000 (3–6 weeks); the one-week plan above is quoted as a fixed-scope pilot. Rates: https://1ouxilisi.github.io/services-en.html
+
 ## Limits
 
 - 30 tasks are self-authored, no held-out split; the full LLM run exists for 10 tasks only.
