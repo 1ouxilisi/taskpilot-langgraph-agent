@@ -6,6 +6,8 @@
 [![Video](https://img.shields.io/badge/Video-3%20min-blue)](https://1ouxilisi.github.io/videos/taskpilot.html)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB)](https://www.python.org/)
 
+> **Four-project LLM series:** [Spruce RAG](https://github.com/1ouxilisi/spruce-rag-qa) · TaskPilot (this repo) · [LeadFlow](https://github.com/1ouxilisi/leadflow-ai-automation) · [FramePilot](https://github.com/1ouxilisi/framepilot-vision-agent) — all four case studies in one PDF: [case-studies-en.pdf](https://1ouxilisi.github.io/case-studies-en.pdf)
+
 **One-liner:** Give it a one-line task; the agent plans, calls tools (document search, read-only SQL, email), **pauses for human approval before any write action**, and resumes with a trace you can replay.
 
 - **Live demo:** [Try TaskPilot on ModelScope](https://modelscope.cn/studios/hongxin123/taskpilot-demo)
