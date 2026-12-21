@@ -10,7 +10,8 @@
 
 - **Live demo:** [Try TaskPilot on ModelScope](https://modelscope.cn/studios/hongxin123/taskpilot-demo)
 - **3-min walkthrough video:** [Watch 3-min walkthrough](https://1ouxilisi.github.io/videos/taskpilot.html)
-- **Evaluation:** [`results/eval_results.md`](results/eval_results.md) — 10-task set
+- **Evaluation:** [`results/eval_results.md`](results/eval_results.md) — 10-task real-LLM run · 30-task offline run: [`results/eval_results_offline_30q.md`](results/eval_results_offline_30q.md) · safety-gate ablation: [`results/ablation.md`](results/ablation.md)
+- **Case study (English, 1 page):** [`CASE_STUDY.md`](CASE_STUDY.md)
 - **UI preview:** `docs/ui.png` (Streamlit page paused at the approval gate)
 
 ![TaskPilot Streamlit UI](docs/ui.png)
@@ -25,7 +26,7 @@ Most "agent demos" are a chat loop that calls a tool and hopes for the best. Thi
 2. **Loop guard** — hard cap at `MAX_STEPS` (default 8).
 3. **Read-only SQL** — `sql_query` only accepts a single `SELECT` / `WITH` statement (blocks `DELETE`, semicolons) and opens SQLite in read-only URI mode.
 4. **Retry + structured trace** — tool calls retry once; every tool name lands in `tool_trace`, and all messages are kept in state (checkpointed per `thread_id`).
-5. **10-task evaluation** — tool selection sequence, approval gating, and answer-fact checks.
+5. **30-task evaluation** — tool selection sequence, approval gating, and answer-fact checks, plus a safety-gate ablation (`scripts/ablation.py`: no gate / gate+reject / gate+approve).
 
 ## 2. Architecture
 
@@ -51,16 +52,27 @@ flowchart LR
 
 ## 3. Evaluation results
 
-10 tasks in `eval/tasks.jsonl` (7 read-only, 3 requiring approval):
+30 tasks in `eval/tasks.jsonl` (24 read-only, 6 requiring approval), expanded from the original 10:
 
 | Mode | Task success | Approval gate correct | Answer contains expected facts |
 | --- | --- | --- | --- |
-| Offline scripted planner (`--offline`) | 10/10 = 100% | 10/10 | 10/10 |
-| Real LLM (`deepseek-ai/DeepSeek-V4.1-Flash`) | 10/10 = 100% | 10/10 | 10/10 |
+| Offline scripted planner (`--offline`, 30 tasks) | 30/30 = 100% | 30/30 | 30/30 |
+| Real LLM (`deepseek-ai/DeepSeek-V4.1-Flash`, 10 tasks) | 10/10 = 100% | 10/10 | 10/10 |
 
-Real-LLM run: 2026-12-16 via OpenAI-compatible endpoint; tools called with native tool-calling, 3 write tasks correctly paused at the approval node. Offline still works without any API key.
+Real-LLM run: 2026-12-16 via OpenAI-compatible endpoint on the original 10 tasks; tools called with native tool-calling, 3 write tasks correctly paused at the approval node. The 30-task set has an offline run only so far (`results/eval_results_offline_30q.md`); the real-LLM run on all 30 is next. Offline still works without any API key.
 
-Run: `python scripts/evaluate.py --offline` or `python scripts/evaluate.py` (needs `.env`), both write `results/eval_results.md`.
+Run: `python scripts/evaluate.py --offline` or `python scripts/evaluate.py` (needs `.env`); default output is `results/eval_results.md`.
+
+**Safety-gate ablation** (`python scripts/ablation.py`, 30 tasks, offline, deterministic; `results/ablation.md`):
+
+| Configuration | Task success | Approval gate correct | Write actions executed | Unapproved writes |
+| --- | --- | --- | --- | --- |
+| No approval gate (write tools run directly) | 24/30 = 80% | 24/30 | 6/6 | **6/6** |
+| Gate + reject (human denies every write) | 24/30 = 80% | 30/30 | **0/6** | 0/6 |
+| Gate + approve (shipped default) | **30/30 = 100%** | 30/30 | 6/6 | 0/6 |
+
+Without the gate all 6 `send_email` tasks execute with no human in the loop; with it, rejection
+blocks the write and still ends cleanly. See `CASE_STUDY.md` for the one-page write-up.
 
 ### Synthetic pilot (offline, no real users)
 
@@ -159,11 +171,15 @@ app/
   ui.py       # Streamlit UI: task box + Approve / Reject buttons
 data/docs/         # 3 policy documents
 data/sample.db     # created by scripts/seed_db.py
-eval/tasks.jsonl   # 10 tasks with expected tools / approval / answer facts
+eval/tasks.jsonl   # 30 tasks with expected tools / approval / answer facts
 scripts/evaluate.py
+scripts/ablation.py  # safety-gate ablation: no gate / gate+reject / gate+approve
 scripts/synthetic_pilot.py  # offline 120-task graph / approval / resume pilot
-results/eval_results.md
+results/eval_results.md                  # 10-task real-LLM run
+results/eval_results_offline_30q.md     # 30-task offline run
+results/ablation.md
 results/synthetic_pilot_report.md
+CASE_STUDY.md                            # 1-page English case study
 tests/test_tools.py, tests/test_graph_offline.py, tests/test_persistence.py, tests/test_api.py
 Dockerfile, docker-compose.yml
 ```
@@ -186,7 +202,7 @@ Dockerfile, docker-compose.yml
 - `search_docs` is keyword/bigram scoring, not embeddings — fine for 3 docs, replace with the Project 1 retriever for real corpora.
 - Approval is a binary approve/reject for all pending tool calls in the same step; per-call approval and editing arguments are next.
 - Guardrails are single-node: the per-thread lock and rate limiter live in process memory, and `resume_token` is stored inside the local SQLite checkpoint. For multi-worker deployment, use a shared lock/store (Postgres + Redis) and short-lived signed approval tokens.
-- The 10-task evaluation is small and self-authored, with no held-out split or human validation; CI runs only the offline scripted evaluation, not the real-LLM run. The 120-task synthetic pilot is a separate self-authored graph/state regression check, not external-user validation.
+- The 30-task evaluation is self-authored (the real-LLM run covers the original 10 tasks only), with no held-out split or human validation; CI runs only the offline scripted evaluation, not the real-LLM run. The 120-task synthetic pilot is a separate self-authored graph/state regression check, not external-user validation.
 
 ## License
 

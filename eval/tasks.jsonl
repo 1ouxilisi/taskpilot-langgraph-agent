@@ -8,3 +8,23 @@
 {"id": 8, "task": "给张伟发一封邮件催他处理待付款订单", "expect_tools": ["sql_query", "send_email"], "requires_approval": true, "expect_contains": ["邮件"]}
 {"id": 9, "task": "把逾期订单名单发邮件给 boss@example.com", "expect_tools": ["sql_query", "send_email"], "requires_approval": true, "expect_contains": ["邮件"]}
 {"id": 10, "task": "把客户名单发邮件给 sales@example.com", "expect_tools": ["sql_query", "send_email"], "requires_approval": true, "expect_contains": ["邮件"]}
+{"id": 11, "task": "SLA 里 P2 级故障多久恢复？", "expect_tools": ["search_docs"], "requires_approval": false, "expect_contains": ["1 个工作日", "1个工作日"]}
+{"id": 12, "task": "SLA 承诺的平台可用性是多少？", "expect_tools": ["search_docs"], "requires_approval": false, "expect_contains": ["99.9"]}
+{"id": 13, "task": "退款政策对定制开发项目怎么约定付款比例？", "expect_tools": ["search_docs"], "requires_approval": false, "expect_contains": ["60%"]}
+{"id": 14, "task": "退款审核通过后多久原路退回？", "expect_tools": ["search_docs"], "requires_approval": false, "expect_contains": ["10 个工作日", "10个工作日"]}
+{"id": 15, "task": "专业版 API 限流是多少？", "expect_tools": ["search_docs"], "requires_approval": false, "expect_contains": ["100"]}
+{"id": 16, "task": "专业版产品每年多少钱？", "expect_tools": ["search_docs"], "requires_approval": false, "expect_contains": ["48,000"]}
+{"id": 17, "task": "支持时间是几点到几点？", "expect_tools": ["search_docs"], "requires_approval": false, "expect_contains": ["9:00", "18:00"]}
+{"id": 18, "task": "产品手册里私有化部署起价多少？", "expect_tools": ["search_docs"], "requires_approval": false, "expect_contains": ["28"]}
+{"id": 19, "task": "企业版产品怎么收费？", "expect_tools": ["search_docs"], "requires_approval": false, "expect_contains": ["按需定制"]}
+{"id": 20, "task": "基础版产品含几个席位？", "expect_tools": ["search_docs"], "requires_approval": false, "expect_contains": ["5 个席位", "5个席位"]}
+{"id": 21, "task": "SLA 中 P1 级故障响应时间是多少？", "expect_tools": ["search_docs"], "requires_approval": false, "expect_contains": ["30 分钟", "30分钟"]}
+{"id": 22, "task": "退款需要满足什么条件？", "expect_tools": ["search_docs"], "requires_approval": false, "expect_contains": ["尚未上传"]}
+{"id": 23, "task": "订单一共多少笔？", "expect_tools": ["sql_query"], "requires_approval": false, "expect_contains": ["12"]}
+{"id": 24, "task": "所有订单销售额合计是多少？", "expect_tools": ["sql_query"], "requires_approval": false, "expect_contains": ["174300", "174,300"]}
+{"id": 25, "task": "列出所有客户的姓名和城市", "expect_tools": ["sql_query"], "requires_approval": false, "expect_contains": ["张伟", "成都"]}
+{"id": 26, "task": "把逾期订单找出来", "expect_tools": ["sql_query"], "requires_approval": false, "expect_contains": ["O1005", "O1010"]}
+{"id": 27, "task": "客户名单里有哪些人？", "expect_tools": ["sql_query"], "requires_approval": false, "expect_contains": ["李娜", "王芳"]}
+{"id": 28, "task": "给李娜发邮件提醒她处理待付款订单", "expect_tools": ["sql_query", "send_email"], "requires_approval": true, "expect_contains": ["邮件"]}
+{"id": 29, "task": "把逾期订单名单发邮件给 finance@example.com", "expect_tools": ["sql_query", "send_email"], "requires_approval": true, "expect_contains": ["邮件"]}
+{"id": 30, "task": "给王芳发邮件确认续费", "expect_tools": ["sql_query", "send_email"], "requires_approval": true, "expect_contains": ["邮件"]}
